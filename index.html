@@ -104,8 +104,8 @@ window.__world = (T, VW, VH) => {
     }
   }
   function map(g, mapData, p, chests) {
-    ctx = g; const W = mapData[0].length, H = mapData.length, s = 1, x0 = VW - W * s - 6, y0 = 34;
-    const col = { '.': '#1f6b4a', f: '#1f6b4a', t: '#0f4a36', p: '#b59a6a', s: '#6b4a7c', d: '#2b2f5e', h: '#7a5a3a', q: '#8d8f9c', w: '#14408f', S: '#e0353c', a: '#dcc489', r: '#444' };
+    ctx = g; const W = mapData[0].length, H = mapData.length, s = 1, x0 = VW - W * s - 6, y0 = 40;
+    const col = { '.': '#1f6b4a', f: '#1f6b4a', t: '#0f4a36', p: '#b59a6a', s: '#6b4a7c', d: '#2b2f5e', h: '#7a5a3a', q: '#8d8f9c', w: '#14408f', S: '#e0353c', a: '#dcc489', r: '#444', B: '#7a5a50' };
     R(x0 - 2, y0 - 2, W + 4, H + 4, '#fff');
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) R(x0 + i, y0 + j, 1, 1, col[mapData[j][i]]);
     for (const c of chests) if (!c.open) R(x0 + c.x - .5, y0 + c.y - .5, 2, 2, '#f7d64a');
@@ -187,7 +187,7 @@ rect(4, 15, 40, 2, 'p'); rect(10, 5, 2, 11, 'p'); rect(34, 5, 2, 11, 'p'); rect(
 rect(6, 3, 10, 5, 's'); rect(30, 3, 10, 5, 'd'); rect(5, 23, 12, 6, 'h'); rect(29, 22, 12, 4, 'q'); rect(29, 26, 18, 5, 'w'); rect(20, 3, 8, 5, 'S');
 rect(33, 26, 3, 2, 'q'); rect(40, 14, 6, 4, '.');
 M.terrain(map, rect);
-const SOLID = new Set(['t', 'w']);
+const SOLID = new Set(['t', 'w', 'B']);
 
 /* ---------- objets ---------- */
 let chests = [
@@ -239,31 +239,88 @@ function reset() {
   maxm = 5; clips = 0; allies.forEach(a => a.done = false); beat = 0; guitar = false; cali = false; vibe = 0; ring = 0; allies.forEach(a => a.wait = 0); boss = null; dose = 0; trail = []; end = 100; drunk = 0; high = 0; waves = []; told = {}; items.forEach(i => i.wait = 0); mental = 5; swing = 0; inv = 0; msg = null; won = false;
 }
 reset(); started = false;
+const STAGES = [
+  { n: 'DIGNE', g: '.', lay: 'plain', wall: '#6a4a3a', prop: ['flower', 'flower', 'lamp'], story: "CHAPITRE 1 · L'ENFANCE. Digne, les montagnes, une chambre et un cahier. Les premiers textes arrivent, sans savoir où ils vont. ▶", npcs: ['UN POTE', 'UN VOISIN'], lines: ["Écris tout ce que tu ressens, on triera après.", "Les montagnes sont lourdes, les mots sont plus légers.", "Un jour, ils t'entendront jusqu'en bas de la vallée."] },
+  { n: 'LA CHAMBRE', g: 'h', lay: 'rooms', wall: '#4b3a5e', prop: ['poster', 'amp'], story: "CHAPITRE 2 · LA CHAMBRE. Un micro bon marché, un logiciel, des nuits entières. Le son prend forme. ▶", npcs: ['LE VOISIN', 'UN POTE'], lines: ["Baisse un peu… non, laisse, c'est bon.", "J'entends ça à travers le mur. Continue.", "Ça sent le début de quelque chose."] },
+  { n: 'LA COLOC', g: 'h', lay: 'rooms', wall: '#8a4a3a', prop: ['poster', 'flower'], story: "CHAPITRE 3 · LA COLOC. Les freestyles du dimanche, les potes, les rires. Le groupe devient une famille. ▶", npcs: ['LA COLOC', 'UN COLOC'], lines: ["Dimanche, freestyle. Pas de fausse note, que du vrai.", "On t'a gardé une place sur le canapé.", "Ce qu'on rit ici, tu le mettras dans tes textes."] },
+  { n: 'LES MÉES', g: 'p', lay: 'plain', wall: '#b08a62', prop: ['flower', 'lamp'], story: "CHAPITRE 4 · LES MÉES. Sous les Pénitents : Pain Life, puis 96. La rue forge, le gang te rejoint. ▶", npcs: ['LE GANG', 'LABO KLANDESTINO'], lines: ["Ici, on ne triche pas. On rappe ce qu'on vit.", "La rue t'apprend vite. Ne t'y perds pas.", "Pain Life, c'est la douleur qui devient du son."] },
+  { n: 'LE DÔME', g: 'd', lay: 'maze', wall: '#565c94', prop: ['star', 'lamp'], story: "CHAPITRE 5 · LE DÔME. Le creux, la page blanche, les couloirs sans fin. Puis un nouveau nom : Maze. ▶", npcs: ['UN VIEUX SAGE', 'UNE VOIX'], lines: ["Un labyrinthe n'a pas de mur. Il a des choix.", "Perdu ? Tu es juste en train de te trouver.", "Maze. Un nom qui dit d'où tu viens et où tu vas."] },
+  { n: 'LE STUDIO', g: 'd', lay: 'rooms', wall: '#2f2f46', prop: ['amp', 'star'], story: "CHAPITRE 6 · LE STUDIO. Lokidd, les prods, les maquettes. Chaque titre prend vie. ▶", npcs: ['LOKIDD', "L'INGÉ SON"], lines: ["Une prod neuve ! Écoute cette basse.", "Refais-la. Pas parce qu'elle est mauvaise, parce que tu peux mieux.", "Le titre est fini quand il te ressemble."] },
+  { n: 'LA PREMIÈRE SCÈNE', g: 'd', lay: 'arena', wall: '#7a2f45', prop: ['star', 'amp'], story: "CHAPITRE 7 · LA PREMIÈRE SCÈNE. Les lumières, le trac, la foule. Le premier concert change tout. ▶", npcs: ['UN ORGANISATEUR', 'UNE FAN'], lines: ["Cinq minutes. Respire. Ils sont là pour toi.", "Le trac, c'est de l'énergie qui cherche un micro.", "Quand tu montes, tout le reste disparaît."] },
+  { n: 'MARSEILLE', g: 'q', lay: 'islands', wall: '#d8c7a0', prop: ['boat', 'lamp'], story: "CHAPITRE 8 · MARSEILLE. La mer, la Bonne Mère, l'Ikigai : trouver ce qui donne un sens. ▶", npcs: ['DJ CALI', 'UN PÊCHEUR'], lines: ["West Coast et G-Funk : la vibe avant tout.", "La mer ne se presse pas. Un bon couplet non plus.", "Ikigai : ce que tu aimes, ce que tu sais faire, ce dont le monde a besoin."] },
+  { n: 'PARIS', g: 'q', lay: 'streets', wall: '#cfc3ae', prop: ['lamp', 'poster'], story: "CHAPITRE 9 · PARIS. La grande ville, et le métier qui rentre : être pro. ▶", npcs: ['ESTHER', 'UN PRODUCTEUR'], lines: ["Reste pro : ponctuel, carré, et toujours humain.", "Ici, on ne te donne rien. On te laisse prouver.", "Le talent ouvre la porte. Le sérieux la garde ouverte."] },
+  { n: 'LE CLIP', g: 'h', lay: 'rooms', wall: '#2a2d3a', prop: ['amp', 'poster'], story: "CHAPITRE 10 · LE CLIP. Le plateau, la caméra, toute l'équipe réunie. ▶", npcs: ['THOMAS', 'SIMON', 'LUCIE', 'LÉO'], lines: ["Moteur… et action ! Encore une prise.", "On tient un truc beau. Reste naturel.", "Un clip, c'est un souvenir qu'on fabrique à plusieurs."] },
+  { n: 'LA TOURNÉE', g: 'p', lay: 'streets', wall: '#8c2f2a', prop: ['star', 'poster'], story: "CHAPITRE 11 · LA TOURNÉE. Les salles pleines, les afters, les tentations : l'alcool, la fumée, la fatigue. ▶", npcs: ['UN JOURNALISTE', 'UN FAN'], lines: ["Tout va vite. Prends soin de toi entre deux dates.", "La gloire, c'est bruyant. Garde un endroit calme.", "Chaque verre en plus, un titre en moins."] },
+  { n: "L'OUBLI", g: 'd', lay: 'maze', wall: '#3a2a55', prop: ['star', 'lamp'], story: "CHAPITRE 12 · L'OUBLI. Plus rien n'a de sens, le micro est lourd. L'Amnésie reprend ce qu'elle a donné. ▶", npcs: ['UNE FAN', 'UN VIEUX SAGE'], lines: ["Tes titres m'ont tenue debout. Ne les oublie pas.", "Tomber fait partie du cycle. Rester à terre, non.", "Souviens-toi pourquoi tu as commencé."] },
+  { n: 'LA BOUCLE', g: '.', lay: 'plain', wall: '#6a4a3a', prop: ['flower', 'lamp'], story: "CHAPITRE FINAL · LA BOUCLE. Retour à Digne : celui qu'on aidait aide à son tour. Le cycle d'un artiste ne se termine jamais, il recommence. ▶", npcs: ['UN JEUNE', 'UNE JEUNE'], lines: ["Je veux rapper comme toi. Par où je commence ?", "Tes textes m'ont donné envie d'écrire.", "Montre-moi comment tu fais face au doute."] },
+];
+const BOSSES = ['LE DOUTE', 'LE TRAC', 'LA CONCURRENCE', 'LA FATIGUE', 'LA JALOUSIE', 'LA GLOIRE FACILE', "L'ALCOOL ET LA FUMÉE", 'LE SILENCE', 'AMNÉSIE PAIN'];
+let bossName = 'AMNÉSIE', stage = STAGES[0], wallC = '#6a4a3a', props9 = [], discs = 0;
 function startLevel(n) {
   lvl = n; if (n > best) { best = n; try { localStorage.setItem('maze_niveau', best); } catch (e) { } }
-  if (n === 1) { chests = WORLD.chests; allies = WORLD.allies; signs = WORLD.signs; items = WORLD.items; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) map[j][i] = WORLD.map[j][i]; keyTaken = false; reset(); return; }
+  if (n === 1) { chests = WORLD.chests; allies = WORLD.allies; signs = WORLD.signs; items = WORLD.items; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) map[j][i] = WORLD.map[j][i]; keyTaken = false; props9 = []; bossName = 'AMNÉSIE'; reset(); return; }
   let sd = n * 977 + 13; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  theme = n % 6; G0 = GROUND[theme]; const boss10 = n % 10 === 0 || n === 99, mid = H / 2 | 0;
+  const si = Math.min(12, Math.floor((n - 2) / 8)); stage = STAGES[si]; G0 = stage.g; wallC = stage.wall; theme = si;
+  const boss10 = n % 10 === 0 || n === 99, mid = H / 2 | 0, lay = stage.lay, sx = lay === 'maze' ? 1 : 3;
+  const pass = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !SOLID.has(map[y][x]);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) map[j][i] = G0;
-  const dens = .05 + n / 99 * .09;
-  for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) if (r() < dens) map[j][i] = theme === 4 && r() < .6 ? 'w' : 't';
-  rect(0, 0, W, 1, 't'); rect(0, H - 1, W, 1, 't'); rect(0, 0, 1, H, 't'); rect(W - 1, 0, 1, H, 't');
-  const clear = (x, y, w, h) => rect(x, y, w, h, G0), lane = (x, y, w, h) => rect(x, y, w, h, 'p');
-  ex = W - 4; ey = mid; chests = []; allies = []; signs = []; items = []; waves = []; trail = []; told = {};
-  clear(1, mid - 3, 8, 7); lane(2, mid, W - 8, 2);
-  if (!boss10) {
-    const cx = 18 + (r() * (W - 30) | 0), cy = 5 + (r() * (H - 11) | 0);
-    clear(cx - 2, cy - 2, 5, 5); lane(cx, Math.min(cy, mid), 2, Math.abs(cy - mid) + 2); lane(cx, mid, W - 4 - cx, 2);
-    chests.push({ x: cx, y: cy, open: false, name: 'CLÉ', ally: '#f7d64a', text: 'CLÉ du niveau ' + n + ' trouvée ! La SORTIE (à l\'est) est ouverte.' });
-  } else clear(W - 16, mid - 7, 14, 15);
-  clear(ex - 1, ey - 2, 4, 6); rect(ex, ey, 2, 2, 'S');
-  p = { x: 3 * T, y: mid * T, d: 'right', walk: 0 }; foes = []; boss = null; keyTaken = false; won = false; msg = null; inv = 0; swing = 0; mental = maxm; end = 100; drunk = 0; high = 0; ring = 0;
-  const free1 = (x, y) => !SOLID.has(map[y][x]) && Math.hypot(x - 3, y - mid) > 9 && !(x > ex - 3 && Math.abs(y - ey) < 4);
-  const nF = Math.min(5 + Math.floor(n / 3), 28) + (boss10 ? 4 : 0);
-  for (let k = 0, tries = 0; k < nF && tries < 900; tries++) { const x = 2 + (r() * (W - 4) | 0), y = 2 + (r() * (H - 4) | 0); if (!free1(x, y)) continue; k++; foes.push({ x: x * T, y: y * T, hx: x * T, hy: y * T, hp: 2 + Math.floor(n / 15), hit: 0, ph: r() * 7, sp: 1 + n / 70 }); }
-  for (let k = 0, tries = 0; k < 6 && tries < 300; tries++) { const x = 4 + (r() * (W - 8) | 0), y = 3 + (r() * (H - 6) | 0); if (!free1(x, y) || SOLID.has(map[y][x])) continue; items.push({ k: k % 2 ? 'joint' : 'beer', x, y, wait: 0 }); k++; }
-  if (boss10) { const hp = 8 + Math.floor(n / 4) + Math.min(dose, 6); boss = { x: (W - 11) * T, y: mid * T, hp, max: hp, hit: 0 }; beep(55, .8, 'sawtooth'); }
-  lvlBan = 260;
+  const border = () => { rect(0, 0, W, 1, lay === 'plain' ? 't' : 'B'); rect(0, H - 1, W, 1, lay === 'plain' ? 't' : 'B'); rect(0, 0, 1, H, lay === 'plain' ? 't' : 'B'); rect(W - 1, 0, 1, H, lay === 'plain' ? 't' : 'B'); };
+  const clear = (x, y, w, h) => rect(x, y, w, h, G0), spine = () => rect(2, mid, W - 8, 2, 'p');
+  if (lay === 'plain') {
+    const dens = .05 + n / 99 * .08; for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) if (r() < dens) map[j][i] = 't';
+    border(); spine(); clear(1, mid - 3, 8, 7);
+  } else if (lay === 'arena') {
+    for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; map[Math.round(H / 2 + Math.sin(a) * 9)][Math.round(W / 2 + Math.cos(a) * 14)] = 'B'; }
+    for (let k = 0; k < 40; k++) map[2 + (r() * (H - 4) | 0)][2 + (r() * (W - 4) | 0)] = 'B';
+    border(); clear(1, mid - 3, 8, 7);
+  } else if (lay === 'islands') {
+    for (let k = 0; k < 8; k++) { const cx = 8 + r() * (W - 16), cy = 5 + r() * (H - 10), rx = 3 + r() * 5, ry = 2 + r() * 4; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (((i - cx) / rx) ** 2 + ((j - cy) / ry) ** 2 < 1) map[j][i] = 'w'; }
+    for (let k = 0; k < 40; k++) { const x = 2 + (r() * (W - 4) | 0), y = 2 + (r() * (H - 4) | 0); if (map[y][x] !== 'w') map[y][x] = 'B'; }
+    border(); spine(); clear(1, mid - 3, 8, 7);
+  } else if (lay === 'streets') {
+    for (let x = 2; x + 7 < W - 1; x += 10) for (let y = 2; y + 5 < H - 1; y += 8) if (r() > .12) rect(x, y, 7, 5, 'B');
+    border(); clear(1, mid - 3, 8, 7);
+  } else if (lay === 'rooms') {
+    for (const x of [16, 32, 48]) rect(x, 1, 1, H - 2, 'B'); for (const y of [15, 29]) rect(1, y, W - 2, 1, 'B');
+    for (const x of [16, 32, 48]) for (const [a, b] of [[1, 14], [16, 28], [30, 42]]) { const d = a + 2 + (r() * (b - a - 3) | 0); map[d][x] = G0; map[d + 1][x] = G0; }
+    for (const y of [15, 29]) for (const [a, b] of [[1, 15], [17, 31], [33, 47], [49, 62]]) { const d = a + 2 + (r() * (b - a - 3) | 0); map[y][d] = G0; map[y][d + 1] = G0; }
+    for (let k = 0; k < 26; k++) { const x = 2 + (r() * (W - 6) | 0), y = 2 + (r() * (H - 5) | 0); if ([16, 32, 48].some(v => Math.abs(x - v) < 4) || [15, 29].some(v => Math.abs(y - v) < 4)) continue; rect(x, y, 2, 1, 'B'); }
+    border(); clear(1, mid - 3, 8, 7);
+  } else { // maze
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) map[j][i] = 'B';
+    const cw = 21, ch = 14, seen = new Set(['0,7']), st = [[0, 7]];
+    const open = (cx, cy) => rect(1 + cx * 3, 1 + cy * 3, 2, 2, G0);
+    open(0, 7);
+    while (st.length) {
+      const [cx, cy] = st[st.length - 1], nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [cx + a, cy + b, a, b]).filter(([a, b]) => a >= 0 && b >= 0 && a < cw && b < ch && !seen.has(a + ',' + b));
+      if (!nb.length) { st.pop(); continue; }
+      const [nx, ny, a, b] = nb[r() * nb.length | 0]; seen.add(nx + ',' + ny); open(nx, ny);
+      if (a) rect(1 + Math.min(cx, nx) * 3 + 2, 1 + cy * 3, 1, 2, G0); else rect(1 + cx * 3, 1 + Math.min(cy, ny) * 3 + 2, 2, 1, G0);
+      st.push([nx, ny]);
+    }
+    for (let k = 0; k < 70; k++) { const cx = r() * (cw - 1) | 0, cy = r() * ch | 0; if (r() < .5) rect(1 + cx * 3 + 2, 1 + cy * 3, 1, 2, G0); else if (cy < ch - 1) rect(1 + cx * 3, 1 + cy * 3 + 2, 2, 1, G0); }
+  }
+  chests = []; allies = []; signs = []; items = []; waves = []; trail = []; told = {}; props9 = [];
+  p = { x: sx * T, y: mid * T, d: 'right', walk: 0 }; foes = []; boss = null; keyTaken = false; won = false; msg = null; inv = 0; swing = 0; mental = maxm; end = 100; drunk = 0; high = 0; ring = 0;
+  // cases atteignables depuis le départ
+  const dist = new Map([[sx + ',' + mid, 0]]), q = [[sx, mid]];
+  while (q.length) { const [x, y] = q.shift(), d = dist.get(x + ',' + y); for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (pass(a, b) && !dist.has(a + ',' + b)) { dist.set(a + ',' + b, d + 1); q.push([a, b]); } }
+  const cells = [...dist].map(([k, d]) => { const [x, y] = k.split(',').map(Number); return { x, y, d }; }), maxd = Math.max(...cells.map(c => c.d));
+  const used = new Set(), pick = (lo, hi, ok = () => true) => { const L = cells.filter(c => c.d >= lo * maxd && c.d <= hi * maxd && !used.has(c.x + ',' + c.y) && ok(c)); const c = L[r() * L.length | 0] || cells.find(c => !used.has(c.x + ',' + c.y)); used.add(c.x + ',' + c.y); return c; };
+  const open4 = c => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => pass(c.x + a, c.y + b)).length;
+  const ec = pick(.8, 1, c => pass(c.x + 1, c.y) && pass(c.x, c.y + 1) && pass(c.x + 1, c.y + 1)); ex = ec.x; ey = ec.y; rect(ex, ey, 2, 2, 'S');
+  const far = (c, d) => Math.hypot(c.x - ex, c.y - ey) > d && Math.hypot(c.x - sx, c.y - mid) > 5;
+  if (!boss10) { const c = pick(.3, .65, c => open4(c) >= 3 && far(c, 6)); chests.push({ x: c.x, y: c.y, open: false, name: 'CLÉ', ally: '#f7d64a', text: 'CLÉ du niveau ' + n + ' trouvée ! La SORTIE est ouverte (elle clignote).' }); }
+  const nF = Math.min(5 + Math.floor(n / 3), 28) + (boss10 ? 4 : 0) + (si === 11 ? 4 : 0);
+  for (let k = 0; k < nF; k++) { const c = pick(.12, 1, c => far(c, 6)); foes.push({ x: c.x * T, y: c.y * T, hx: c.x * T, hy: c.y * T, hp: 2 + Math.floor(n / 15), hit: 0, ph: r() * 7, sp: 1 + n / 70 }); }
+  const nB = si === 10 ? 5 : 3; for (let k = 0; k < nB * 2; k++) { const c = pick(.1, .95, c => far(c, 3) && !(chests[0] && chests[0].x === c.x && chests[0].y === c.y)); items.push({ k: k % 2 ? 'joint' : 'beer', x: c.x, y: c.y, wait: 0 }); }
+  for (let k = 0; k < 16; k++) { const c = pick(.05, .95, c => far(c, 2)); items.push({ k: 'disc', x: c.x, y: c.y, wait: 0 }); }
+  for (let k = 0; k < 2; k++) { const c = pick(.2, .9, c => far(c, 3)); items.push({ k: 'heart', x: c.x, y: c.y, wait: 0 }); }
+  const nc = pick(.1, .5, c => open4(c) >= 3 && far(c, 3) && !(chests[0] && chests[0].x === c.x && chests[0].y === c.y));
+  allies.push({ id: 'npc', x: nc.x, y: nc.y, name: stage.npcs[n % stage.npcs.length], text: stage.lines[n % stage.lines.length], wait: 0 });
+  for (let k = 0; k < 22; k++) { const c = pick(0, 1, c => far(c, 2)); used.delete(c.x + ',' + c.y); props9.push({ k: stage.prop[k % stage.prop.length], x: c.x + (r() * .6 - .3), y: c.y + (r() * .6 - .3), c: k }); }
+  if (boss10) { const hp = 8 + Math.floor(n / 4) + Math.min(dose, 6), c = pick(.5, .7); boss = { x: c.x * T, y: c.y * T, hp, max: hp, hit: 0 }; bossName = n === 99 ? "L'AMNÉSIE" : BOSSES[Math.floor(n / 10) - 1]; beep(55, .8, 'sawtooth'); }
+  lvlBan = 260; if ((n - 2) % 8 === 0) msg = stage.story;
 }
 
 /* ---------- son ---------- */
@@ -334,6 +391,7 @@ function strike() {
 }
 
 function meet(a) {
+  if (a.id === 'npc') { beep(520); msg = a.name + ' : « ' + a.text + ' »'; return; }
   if (a.id === 'parents') { mental = maxm; jingle(); msg = 'TES PARENTS : « Les doutes passent. Nous, on croit en toi. » Mental au maximum.'; return; }
   if (a.id === 'esther') {
     if (maxm > 5) { msg = 'ESTHER : reste pro, et vise la scène.'; return; }
@@ -395,6 +453,8 @@ function update() {
   for (const it of items) {
     if (it.wait > 0) { it.wait--; continue; }
     if (Math.hypot(it.x * T - p.x, it.y * T - p.y) > 11) continue;
+    if (it.k === 'disc') { it.wait = 1e9; discs++; beep(880, .05, 'triangle'); if (discs % 10 === 0) { mental = Math.min(maxm, mental + 1); beep(1175, .2); } continue; }
+    if (it.k === 'heart') { it.wait = 1e9; mental = Math.min(maxm, mental + 2); jingle(); continue; }
     it.wait = 1500; dose++;
     if (it.k === 'beer') { drunk = 900; end = 200; beep(160, .3, 'triangle'); if (!told.beer) { told.beer = 1; msg = 'ALCOOL : endurance doublée… mais tu ne vois presque plus rien.'; } }
     else { high = 900; beep(330, .4, 'sine'); if (!told.joint) { told.joint = 1; msg = 'JOINT : tu ralentis… mais la créativité monte : ton micro envoie des punchlines à distance.'; } }
@@ -435,7 +495,7 @@ function bossStep() {
   for (const w of waves) if (Math.hypot(w.x - boss.x - 8, w.y - boss.y - 8) < 20) { touche = true; w.life = 0; }
   if (touche && boss.hit === 0) {
     boss.hp -= beat > 0 ? 2 : 1; boss.hit = 30; boss.x -= dx / d * 26; boss.y -= dy / d * 26; beep(150, .2, 'sawtooth');
-    if (boss.hp <= 0 && lvl > 1) { boss = null; jingle(); keyTaken = true; if (lvl === 99) { won = true; msg = "NIVEAU 99 ! De Digne à la scène, tu as tout traversé. Amnesia Pain est devenu MAZE. L'avenir est entre tes mains. FIN : A pour rejouer."; } else msg = "L'AMNÉSIE recule… la SORTIE est ouverte, à l'est !"; }
+    if (boss.hp <= 0 && lvl > 1) { boss = null; jingle(); keyTaken = true; if (lvl === 99) { won = true; msg = "NIVEAU 99 ! De Digne à la scène, tu as tout traversé. Amnesia Pain est devenu MAZE. L'avenir est entre tes mains. FIN : A pour rejouer."; } else msg = bossName + ' recule… la SORTIE est ouverte (elle clignote) !'; }
     else if (boss.hp <= 0) { boss = null; won = true; jingle(); msg = "Tu te souviens : tu rappes pour donner un sens. Amnesia Pain devient MAZE. L\'avenir est entre tes mains. STAGE CLEAR !"; }
   } else if (inv === 0 && d < 16 && !(boss.dance > 0)) {
     mental--; inv = 70; beep(70, .3, 'sawtooth');
@@ -458,7 +518,7 @@ function fine(c, x, y, i, j) {
 }
 function tile(c, x, y, i, j) {
   const v = (i * 7 + j * 13) % 5;
-  let base = { '.': '#1f6b4a', f: '#1f6b4a', t: '#1f6b4a', p: '#b59a6a', s: '#6b4a7c', d: '#2b2f5e', h: '#7a5a3a', q: '#8d8f9c', w: '#14408f', S: '#3a1d2b', a: '#dcc489', r: '#4a4d5a' }[c];
+  let base = { '.': '#1f6b4a', f: '#1f6b4a', t: '#1f6b4a', p: '#b59a6a', s: '#6b4a7c', d: '#2b2f5e', h: '#7a5a3a', q: '#8d8f9c', w: '#14408f', S: '#3a1d2b', a: '#dcc489', r: '#4a4d5a', B: wallC }[c];
   if (c === 't' && lvl > 1) base = { '.': '#1f6b4a', p: '#b59a6a', h: '#7a5a3a', d: '#2b2f5e', q: '#8d8f9c' }[G0];
   R(x, y, T, T, base);
   if ('.ft'.includes(c)) { R(x + 3 + v, y + 4, 1, 2, '#2f8a5c'); R(x + 11 - v, y + 11, 1, 2, '#2f8a5c'); }
@@ -469,6 +529,7 @@ function tile(c, x, y, i, j) {
   if (c === 'S') { R(x, y, T, 2, '#e0353c'); R(x + 7, y + 3, 1, 13, '#57283c'); }
   if ('sdh'.includes(c)) R(x + 1, y + 1, 1, 1, '#ffffff22');
   fine(c, x, y, i, j);
+  if (c === 'B') { R(x, y + T - 3, T, 3, '#0005'); R(x, y, T, 2, '#ffffff30'); R(x, y + 8, T, .5, '#0004'); R(x + (j % 2) * 8, y + 3, .5, 5, '#0004'); R(x + 4 + (j % 2) * 8, y + 9, .5, 5, '#0004'); }
   if (c === 'a') for (let k = 0; k < 10; k++) R(x + (i * 37 + j * 11 + k * 53) % 61 / 4, y + (i * 13 + j * 71 + k * 29) % 59 / 4, .5, .5, k % 2 ? '#c4a96e' : '#f0dcaa');
   if (c === 'r') { for (let k = 1; k < 16; k += 4) R(x + k, y + 1, 1.5, 14, '#5a3a22'); R(x, y + 4, T, 1, '#c9cbd6'); R(x, y + 11, T, 1, '#c9cbd6'); }
   if (c === 't') {
@@ -529,6 +590,15 @@ function draw() {
     for (let i = cx / T | 0; i <= (cx + VW) / T && i < W; i++) tile(map[j][i], i * T - cx, j * T - cy, i, j);
   g.font = FONT; g.textBaseline = 'top';
   const label = (t, x, y) => { g.fillStyle = '#000a'; g.fillRect(x - cx - 2, y - cy - 1, g.measureText(t).width + 4, 10); g.fillStyle = '#f7d64a'; g.fillText(t, x - cx, y - cy); };
+  if (lvl > 1) for (const q of props9) {
+    const x = q.x * T - cx, y = q.y * T - cy; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue;
+    if (q.k === 'flower') { R(x + 7, y + 8, 1, 5, '#2f8a5c'); R(x + 5, y + 5, 5, 4, ['#b48cff', '#f7d64a', '#e0353c'][q.c % 3]); R(x + 7, y + 6.5, 1, 1, '#fff'); }
+    else if (q.k === 'lamp') { R(x + 7, y + 2, 2, 13, '#333a55'); R(x + 5, y - 2, 6, 5, '#ffd86a'); g.fillStyle = '#ffd86a22'; g.beginPath(); g.arc(x + 8, y, 11 + Math.sin(frame / 25 + q.c), 0, 7); g.fill(); }
+    else if (q.k === 'amp') { R(x + 3, y + 2, 10, 13, '#111'); const k2 = (frame / 8 + q.c | 0) % 2; R(x + 5 - k2 / 2, y + 4 - k2 / 2, 6 + k2, 6 + k2, '#555'); R(x + 7, y + 6.5, 2, 2, '#ddd'); R(x + 5, y + 12, 6, 1, '#888'); }
+    else if (q.k === 'poster') { R(x + 3, y + 1, 10, 13, '#f2efe6'); R(x + 4, y + 2, 8, 8, ['#e0353c', '#5cc4ff', '#c989ff'][q.c % 3]); R(x + 5, y + 11, 6, 1, '#111'); R(x + 5, y + 12.5, 4, .5, '#111'); }
+    else if (q.k === 'boat') { R(x + 1, y + 9, 14, 4, q.c % 2 ? '#e0353c' : '#f2efe6'); R(x + 3, y + 13, 10, 2, '#5a3a22'); R(x + 7, y + 1, 1, 9, '#ddd'); R(x + 8, y + 2, 5, 6, '#fff'); }
+    else if (q.k === 'star') { const a = (frame / 10 + q.c | 0) % 3; g.fillStyle = ['#f7d64a', '#5cc4ff', '#fff'][a]; g.fillRect(x + 7, y + 3, 2, 8); g.fillRect(x + 4, y + 6, 8, 2); R(x + 7.5, y + 6.5, 1, 1, '#fff'); }
+  }
   if (lvl > 1) { label('SORTIE', (ex - .5) * T, (ey - 1) * T); if (keyTaken) { const q = frame / 8 | 0; R(ex * T - cx + 6, (ey - 3) * T - cy, 20, 3 * T + 8, (q % 2 ? '#f7d64a' : '#fff6c0') + '55'); } }
   if (lvl === 1) { label('LA COLOC', 40.5 * T, 13 * T); label('DIGNE', 6.5 * T, 3 * T); label('PARIS', 18 * T, 25 * T); label('PLATEAU CLIP', 39 * T, 16 * T); label('LE DÔME', 30.5 * T, 3 * T); label('LES MÉES', 8 * T, 23 * T); label('MARSEILLE', 30 * T, 22 * T); label('VIEUX-PORT', 22 * T, 4 * T); }
   // micro sur scène + lumières
@@ -541,7 +611,7 @@ function draw() {
     const x = a.x * T - cx, y = a.y * T - cy, bob = (frame / 18 | 0) % 2;
     if (a.id === 'lokidd') { R(x - 14, y - 4, 10, 20, '#222'); R(x - 12, y, 6, 6, '#777'); R(x + 20, y - 4, 10, 20, '#222'); R(x + 22, y, 6, 6, '#777'); }
     if (a.id === 'labo') { R(x - 12, y + 2, 8, 12, '#4a2f86'); R(x - 9, y - 6, 2, 9, '#c99a55'); R(x + 20, y + 2, 10, 12, '#333'); }
-    R(x + 3, y + 7 - bob, 10, 7, { lokidd: '#e0353c', labo: '#4a2f86', cali: '#ff9a3c', parents: a.x < 23 ? '#2f6fd0' : '#c94f8a', esther: '#f2efe6', clip: '#2a2d3a' }[a.id]);
+    R(x + 3, y + 7 - bob, 10, 7, { lokidd: '#e0353c', labo: '#4a2f86', cali: '#ff9a3c', parents: a.x < 23 ? '#2f6fd0' : '#c94f8a', esther: '#f2efe6', clip: '#2a2d3a', npc: ['#c989ff', '#5cc4ff', '#ff9a3c', '#5cf08a'][stage.n.length % 4] }[a.id]);
     if (a.id === 'clip') { R(x + 12, y + 7 - bob, 6, 4, '#111'); R(x + 18, y + 8 - bob, 2, 2, '#5cc4ff'); if (!a.done && (frame / 20 | 0) % 2) R(x + 13, y + 5 - bob, 2, 2, '#ff2f45'); }
     if (a.id === 'parents' && (frame / 30 | 0) % 2) { R(x + 6, y - 7, 2, 2, '#ff5a62'); R(x + 9, y - 7, 2, 2, '#ff5a62'); R(x + 7, y - 5, 3, 2, '#ff5a62'); }
     R(x + 4, y + 1 - bob, 8, 6, '#c98a5e'); R(x + 3, y - 1 - bob, 10, 3, a.id === 'cali' ? '#23150f' : '#15161f');
@@ -562,6 +632,8 @@ function draw() {
     if (it.wait > 0) continue;
     const x = it.x * T - cx, y = it.y * T - cy + ((frame / 16 | 0) % 2);
     if (it.k === 'beer') { R(x + 6, y + 2, 3, 4, '#2f8f4a'); R(x + 5, y + 6, 6, 9, '#3fb05c'); R(x + 5, y + 9, 6, 3, '#f7d64a'); R(x + 6, y + 1, 3, 1, '#ddd'); }
+    else if (it.k === 'disc') { const w = Math.abs(Math.sin(frame / 14 + it.x)) * 5 + 2; R(x + 8 - w, y + 4, w * 2, 9, '#f7d64a'); R(x + 8 - w / 3, y + 7, w * 2 / 3, 3, '#7a4a1f'); R(x + 8 - w + .5, y + 4.5, .5, 3, '#fff6c0'); }
+    else if (it.k === 'heart') { R(x + 3, y + 5, 4, 4, '#e0353c'); R(x + 9, y + 5, 4, 4, '#e0353c'); R(x + 3, y + 8, 10, 3, '#e0353c'); R(x + 5, y + 11, 6, 2, '#e0353c'); R(x + 7, y + 13, 2, 1, '#e0353c'); R(x + 4, y + 6, 1, 1, '#fff'); }
     else { R(x + 3, y + 10, 10, 3, '#f2efe6'); R(x + 3, y + 10, 3, 3, '#c99a55'); R(x + 13, y + 10, 2, 3, '#ff7a3c'); R(x + 13 - (frame / 10 | 0) % 2, y + 6, 1, 2, '#ccc'); R(x + 14, y + 3, 1, 2, '#999'); }
   }
   chests.filter(c => c.open).forEach((c, n) => {
@@ -599,10 +671,11 @@ function draw() {
   if (beat > 0) { g.fillStyle = '#ff5a62'; g.fillText('PROD LOKIDD ' + Math.ceil(beat / 60) + 's', 8, 68); }
   if (guitar || cali) { g.fillStyle = '#f7d64a'; g.fillText((guitar ? 'GUITARE  ' : '') + (cali ? 'G-FUNK ' + Math.ceil(vibe / 60) + 's' : ''), 8, VH - 76); }
   if (clips) { g.fillStyle = '#5cc4ff'; g.fillText('CLIPS ' + clips + '/7', VW - 132, 9); }
+  if (lvl > 1) { g.fillStyle = '#f7d64a'; g.fillText('DISQUES ' + discs, VW - 82, 26); }
   panel(VW - 84, 4, 80, 18); g.fillStyle = '#f7d64a'; g.fillText(lvl === 1 ? 'TITRES ' + count() + '/5' : 'NIVEAU ' + lvl + '/99', VW - 77, 9);
-  if (lvl > 1 && lvlBan > 0 && started && !msg) { lvlBan--; const y = boss ? VH - 52 : VH - 30; R(6, y, VW - 12, 24, '#000c'); R(6, y, VW - 12, 1, '#f7d64a'); g.fillStyle = '#f7d64a'; g.fillText('NIVEAU ' + lvl + ' · ' + THEMES[theme].toUpperCase(), 12, y + 4); g.fillStyle = '#fff'; g.fillText(boss ? "BOSS : bats l'Amnésie !" : 'Trouve la clé, puis file à la sortie.', 12, y + 14); }
+  if (lvl > 1 && lvlBan > 0 && started && !msg) { lvlBan--; const y = boss ? VH - 56 : VH - 30; R(6, y, VW - 12, 24, '#000c'); R(6, y, VW - 12, 1, '#f7d64a'); g.fillStyle = '#f7d64a'; g.fillText('NIVEAU ' + lvl + ' · ' + stage.n, 12, y + 4); g.fillStyle = '#fff'; g.fillText(boss ? 'BOSS : ' + bossName : 'Trouve la clé, puis file à la sortie.', 12, y + 14); }
   if (started && !msg && !boss) { M.map(g, map, p, chests); if (lvl === 1) D.banner(g, p); }
-  if (boss) { panel(VW / 2 - 70, VH - 20, 140, 16); g.fillStyle = '#fff'; g.fillText('AMNÉSIE', VW / 2 - 64, VH - 16); R(VW / 2 - 18, VH - 15, 80, 6, '#333'); R(VW / 2 - 18, VH - 15, 80 * boss.hp / boss.max, 6, '#c989ff'); }
+  if (boss) { panel(VW / 2 - 70, VH - 28, 140, 24); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(lvl > 1 ? bossName : 'AMNÉSIE', VW / 2, VH - 25); g.textAlign = 'left'; R(VW / 2 - 56, VH - 14, 112, 6, '#333'); R(VW / 2 - 56, VH - 14, 112 * boss.hp / boss.max, 6, '#c989ff'); }
   if (msg) { panel(8, VH - 62, VW - 16, 56); g.fillStyle = '#fff'; wrap(msg, 16, VH - 55, VW - 34, 10); }
   if (!started) {
     R(0, 0, VW, VH, '#07081cee'); g.textAlign = 'center';
