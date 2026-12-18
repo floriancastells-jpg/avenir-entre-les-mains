@@ -190,7 +190,7 @@ M.terrain(map, rect);
 const SOLID = new Set(['t', 'w']);
 
 /* ---------- objets ---------- */
-const chests = [
+let chests = [
   { x: 8, y: 4, open: false, name: 'FAST LIFE', ally: '#5cc4ff', text: 'Souvenir : les premiers textes, à Digne. Un pote du quartier te suit.' },
   { x: 43, y: 15, open: false, name: 'DANS TES BRAS', ally: '#f7d64a', text: 'Souvenir : les freestyles du dimanche à la coloc. La coloc repart avec toi.' },
   { x: 7, y: 27, open: false, name: 'LA VIE EST VIOLENTE', ally: '#e0353c', text: 'Souvenir : Les Mées, Pain Life et 96. Le gang te rejoint.' },
@@ -199,7 +199,7 @@ const chests = [
 ];
 let boss = null, dose = 0, trail = [];
 // les alliés de Maze
-const allies = [
+let allies = [
   { id: 'lokidd', x: 16, y: 13, name: 'LOKIDD', wait: 0 },
   { id: 'labo', x: 30, y: 18, name: 'LABO KLANDESTINO', wait: 0 },
   { id: 'cali', x: 20, y: 20, name: 'DJ CALI', wait: 0 },
@@ -212,10 +212,10 @@ const allies = [
 let maxm = 5, clips = 0;
 let beat = 0, guitar = false, cali = false, vibe = 0, ring = 0;
 // consommables : réapparaissent après 25 s
-const items = [['beer', 14, 16], ['beer', 34, 10], ['beer', 11, 20], ['beer', 31, 24], ['joint', 24, 12], ['joint', 10, 9], ['joint', 19, 16], ['joint', 34, 19]]
+let items = [['beer', 14, 16], ['beer', 34, 10], ['beer', 11, 20], ['beer', 31, 24], ['joint', 24, 12], ['joint', 10, 9], ['joint', 19, 16], ['joint', 34, 19]]
   .map(([k, x, y]) => ({ k, x, y, wait: 0 }));
 let end = 100, drunk = 0, high = 0, waves = [], told = {};
-const signs = [
+let signs = [
   { x: 13, y: 14, text: 'PANNEAU : au nord-ouest, Digne, où tout commence. Les titres dorment dans des coffres.' },
   { x: 32, y: 14, text: 'PANNEAU : au nord-est, le Dôme. À l\'est, la coloc. Au sud-est, Marseille.' },
   { x: 13, y: 21, text: 'PANNEAU : Les Mées, au sud-ouest. Les Doutes détestent le micro (Espace).' },
@@ -227,6 +227,10 @@ for (const [x, y] of [[16, 13], [30, 18], [20, 20], [20, 27]]) { rect(x - 2, y -
 for (let j = 14; j < 19; j++) for (let i = 21; i < 28; i++) if (map[j][i] === 't') map[j][i] = '.';
 for (let i = 20; i < 28; i++) map[3][i] = 'S';
 
+const WORLD = { chests, allies, signs, items, map: map.map(r => r.slice()) };
+let lvl = 1, best = 1, sel = 1, keyTaken = false, lvlBan = 0, ex = 0, ey = 0, theme = 0, G0 = '.';
+try { best = Math.max(1, Math.min(99, +localStorage.getItem('maze_niveau') || 1)); } catch (e) { }
+const THEMES = ['Digne', 'la Coloc', 'Les Mées', 'le Dôme', 'Marseille', 'Paris'], GROUND = ['.', 'p', 'h', 'd', 'q', 'q'];
 let p, foes, msg, won, started, mental, swing, inv, frame = 0;
 function reset() {
   p = { x: 23 * T, y: 17 * T, d: 'down', walk: 0 };
@@ -235,6 +239,32 @@ function reset() {
   maxm = 5; clips = 0; allies.forEach(a => a.done = false); beat = 0; guitar = false; cali = false; vibe = 0; ring = 0; allies.forEach(a => a.wait = 0); boss = null; dose = 0; trail = []; end = 100; drunk = 0; high = 0; waves = []; told = {}; items.forEach(i => i.wait = 0); mental = 5; swing = 0; inv = 0; msg = null; won = false;
 }
 reset(); started = false;
+function startLevel(n) {
+  lvl = n; if (n > best) { best = n; try { localStorage.setItem('maze_niveau', best); } catch (e) { } }
+  if (n === 1) { chests = WORLD.chests; allies = WORLD.allies; signs = WORLD.signs; items = WORLD.items; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) map[j][i] = WORLD.map[j][i]; keyTaken = false; reset(); return; }
+  let sd = n * 977 + 13; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  theme = n % 6; G0 = GROUND[theme]; const boss10 = n % 10 === 0 || n === 99, mid = H / 2 | 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) map[j][i] = G0;
+  const dens = .05 + n / 99 * .09;
+  for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) if (r() < dens) map[j][i] = theme === 4 && r() < .6 ? 'w' : 't';
+  rect(0, 0, W, 1, 't'); rect(0, H - 1, W, 1, 't'); rect(0, 0, 1, H, 't'); rect(W - 1, 0, 1, H, 't');
+  const clear = (x, y, w, h) => rect(x, y, w, h, G0), lane = (x, y, w, h) => rect(x, y, w, h, 'p');
+  ex = W - 4; ey = mid; chests = []; allies = []; signs = []; items = []; waves = []; trail = []; told = {};
+  clear(1, mid - 3, 8, 7); lane(2, mid, W - 8, 2);
+  if (!boss10) {
+    const cx = 18 + (r() * (W - 30) | 0), cy = 5 + (r() * (H - 11) | 0);
+    clear(cx - 2, cy - 2, 5, 5); lane(cx, Math.min(cy, mid), 2, Math.abs(cy - mid) + 2); lane(cx, mid, W - 4 - cx, 2);
+    chests.push({ x: cx, y: cy, open: false, name: 'CLÉ', ally: '#f7d64a', text: 'CLÉ du niveau ' + n + ' trouvée ! La SORTIE (à l\'est) est ouverte.' });
+  } else clear(W - 16, mid - 7, 14, 15);
+  clear(ex - 1, ey - 2, 4, 6); rect(ex, ey, 2, 2, 'S');
+  p = { x: 3 * T, y: mid * T, d: 'right', walk: 0 }; foes = []; boss = null; keyTaken = false; won = false; msg = null; inv = 0; swing = 0; mental = maxm; end = 100; drunk = 0; high = 0; ring = 0;
+  const free1 = (x, y) => !SOLID.has(map[y][x]) && Math.hypot(x - 3, y - mid) > 9 && !(x > ex - 3 && Math.abs(y - ey) < 4);
+  const nF = Math.min(5 + Math.floor(n / 3), 28) + (boss10 ? 4 : 0);
+  for (let k = 0, tries = 0; k < nF && tries < 900; tries++) { const x = 2 + (r() * (W - 4) | 0), y = 2 + (r() * (H - 4) | 0); if (!free1(x, y)) continue; k++; foes.push({ x: x * T, y: y * T, hx: x * T, hy: y * T, hp: 2 + Math.floor(n / 15), hit: 0, ph: r() * 7, sp: 1 + n / 70 }); }
+  for (let k = 0, tries = 0; k < 6 && tries < 300; tries++) { const x = 4 + (r() * (W - 8) | 0), y = 3 + (r() * (H - 6) | 0); if (!free1(x, y) || SOLID.has(map[y][x])) continue; items.push({ k: k % 2 ? 'joint' : 'beer', x, y, wait: 0 }); k++; }
+  if (boss10) { const hp = 8 + Math.floor(n / 4) + Math.min(dose, 6); boss = { x: (W - 11) * T, y: mid * T, hp, max: hp, hit: 0 }; beep(55, .8, 'sawtooth'); }
+  lvlBan = 260;
+}
 
 /* ---------- son ---------- */
 let ac, mute = false;
@@ -249,6 +279,7 @@ const jingle = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .16, 'squar
 
 /* ---------- commandes ---------- */
 const keys = {};
+const pick = k => { if (started) return; if (k === 'up') sel = Math.min(best, sel + 1); if (k === 'down') sel = Math.max(1, sel - 1); if (k === 'right') sel = Math.min(best, sel + 10); if (k === 'left') sel = Math.max(1, sel - 10); };
 const KM = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', z: 'up', s: 'down', q: 'left', d: 'right', w: 'up', a: 'left', ' ': 'act', Enter: 'act', Shift: 'run' };
 addEventListener('keydown', e => {
   if (document.activeElement !== cv) return;
@@ -256,6 +287,7 @@ addEventListener('keydown', e => {
   const k = KM[e.key] || KM[e.key.toLowerCase()];
   if (!k) return;
   e.preventDefault();
+  if (!keys[k]) pick(k);
   if (!keys[k] && k === 'act') act();
   keys[k] = true;
 });
@@ -263,24 +295,24 @@ addEventListener('keyup', e => { const k = KM[e.key] || KM[e.key.toLowerCase()];
 cv.addEventListener('pointerdown', () => { cv.focus({ preventScroll: true }); if (!started || msg) act(); });
 document.querySelectorAll('.pad button').forEach(b => {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); if (k === 'act') act(); keys[k] = true; });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); pick(k); if (k === 'act') act(); keys[k] = true; });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => keys[k] = false));
 });
 
 const near = (o, r = 22) => Math.hypot(o.x * T - p.x, o.y * T - p.y) < r;
 const count = () => chests.filter(c => c.open).length;
 function act() {
-  if (!started) { started = true; jingle(); msg = 'Veille de la sortie… Maze ne sait plus pourquoi il rappe. Tes parents : « On croit en toi, même quand tu doutes. » Retrouve les 5 titres que l\'AMNÉSIE a cachés. ▶'; return; }
-  if (msg) { msg = null; if (mental <= 0 || won) reset(); return; }
+  if (!started) { started = true; jingle(); if (sel > 1) { startLevel(sel); return; } msg = 'Veille de la sortie… Maze ne sait plus pourquoi il rappe. Tes parents : « On croit en toi, même quand tu doutes. » Retrouve les 5 titres que l\'AMNÉSIE a cachés. ▶'; return; }
+  if (msg) { msg = null; if (won) startLevel(lvl === 1 ? 2 : 1); else if (mental <= 0) { if (lvl === 1) reset(); else startLevel(lvl); } return; }
   const c = chests.find(c => !c.open && near(c));
-  if (c) { c.open = true; mental = maxm; jingle(); msg = 'ITEM OBTENU : ' + c.name + ' — ' + c.text + ' (' + count() + '/5)'; return; }
+  if (c) { c.open = true; mental = maxm; jingle(); if (lvl > 1) { keyTaken = true; msg = c.text; return; } msg = 'ITEM OBTENU : ' + c.name + ' — ' + c.text + ' (' + count() + '/5)'; return; }
   const a = allies.filter(a => near(a, 26)).sort((u, v) => Math.hypot(u.x * T - p.x, u.y * T - p.y) - Math.hypot(v.x * T - p.x, v.y * T - p.y))[0];
   if (a) { meet(a); return; }
-  const n = M.talkers.find(n => near(n, 26));
+  const n = lvl === 1 && M.talkers.find(n => near(n, 26));
   if (n) { beep(520); msg = n.name + ' : « ' + n.text + ' »'; return; }
   const s = signs.find(s => near(s));
   if (s) { beep(440); msg = s.text; return; }
-  if (near({ x: 23.5, y: 6 }, 56) && !boss) {
+  if (lvl === 1 && near({ x: 23.5, y: 6 }, 56) && !boss) {
     if (count() === 5) {
       if (!boss) { const hp = 6 + Math.min(dose, 10); boss = { x: 23.5 * T, y: 4 * T, hp, max: hp, hit: 0 }; mental = maxm; beep(55, .8, 'sawtooth');
         msg = "L\'AMNÉSIE surgit" + (dose ? ', nourrie par ce que tu as pris (' + dose + ')' : ', affaiblie : tu es resté lucide') + '. Bats-la au micro !'; }
@@ -335,7 +367,7 @@ function gfunk() {
 /* ---------- logique ---------- */
 const solidAt = (x, y) => {
   const i = x / T | 0, j = y / T | 0;
-  if (SOLID.has(map[j]?.[i]) || D.blocked(i, j) || M.blocked(i, j)) return true;
+  if (SOLID.has(map[j]?.[i]) || (lvl === 1 && (D.blocked(i, j) || M.blocked(i, j)))) return true;
   return chests.some(c => c.x === i && c.y === j) || signs.some(s => s.x === i && s.y === j) || allies.some(a => a.x === i && a.y === j);
 };
 const free = (x, y) => ![[x + 3, y + 8], [x + 12, y + 8], [x + 3, y + 15], [x + 12, y + 15]].some(([a, b]) => solidAt(a, b));
@@ -372,6 +404,7 @@ function update() {
     for (const f of foes) if (f.hp > 0 && f.hit === 0 && Math.hypot(w.x - f.x - 8, w.y - f.y - 8) < 14) { f.hp--; f.hit = 18; w.life = 0; beep(f.hp ? 180 : 90, .15); }
   }
   if (boss) bossStep();
+  if (lvl > 1 && keyTaken && Math.hypot((ex + 1) * T - p.x - 8, (ey + 1) * T - p.y - 8) < 22) { if (lvl < 99) { jingle(); startLevel(lvl + 1); return; } }
   waves = waves.filter(w => w.life > 0);
   if ((dx || dy)) { trail.unshift([p.x, p.y]); if (trail.length > 90) trail.pop(); }
   if (inv > 0) inv--;
@@ -381,7 +414,7 @@ function update() {
     if (f.hit > 0) f.hit--;
     const dist = Math.hypot(p.x - f.x, p.y - f.y);
     const [tx, ty] = dist < 70 ? [p.x, p.y] : [f.hx + Math.cos(frame / 40 + f.ph) * 20, f.hy + Math.sin(frame / 55 + f.ph) * 20];
-    const l = Math.hypot(tx - f.x, ty - f.y) || 1, v = dist < 70 ? .55 : .3;
+    const l = Math.hypot(tx - f.x, ty - f.y) || 1, v = (dist < 70 ? .55 : .3) * (f.sp || 1);
     if (f.dance > 0) { f.dance--; }
     else if (f.hit === 0) { const nx = f.x + (tx - f.x) / l * v, ny = f.y + (ty - f.y) / l * v; if (!solidAt(nx + 8, f.y + 10)) f.x = nx; if (!solidAt(f.x + 8, ny + 10)) f.y = ny; }
     if (swing > 6 && f.hit === 0 && touches(f.x, f.y)) { f.hp -= beat > 0 || guitar ? 2 : 1; f.hit = 18; f.x += fx * 14; f.y += fy * 14; beep(f.hp > 0 ? 180 : 90, .15); }
@@ -402,7 +435,8 @@ function bossStep() {
   for (const w of waves) if (Math.hypot(w.x - boss.x - 8, w.y - boss.y - 8) < 20) { touche = true; w.life = 0; }
   if (touche && boss.hit === 0) {
     boss.hp -= beat > 0 ? 2 : 1; boss.hit = 30; boss.x -= dx / d * 26; boss.y -= dy / d * 26; beep(150, .2, 'sawtooth');
-    if (boss.hp <= 0) { boss = null; won = true; jingle(); msg = "Tu te souviens : tu rappes pour donner un sens. Amnesia Pain devient MAZE. L\'avenir est entre tes mains. STAGE CLEAR !"; }
+    if (boss.hp <= 0 && lvl > 1) { boss = null; jingle(); keyTaken = true; if (lvl === 99) { won = true; msg = "NIVEAU 99 ! De Digne à la scène, tu as tout traversé. Amnesia Pain est devenu MAZE. L'avenir est entre tes mains. FIN : A pour rejouer."; } else msg = "L'AMNÉSIE recule… la SORTIE est ouverte, à l'est !"; }
+    else if (boss.hp <= 0) { boss = null; won = true; jingle(); msg = "Tu te souviens : tu rappes pour donner un sens. Amnesia Pain devient MAZE. L\'avenir est entre tes mains. STAGE CLEAR !"; }
   } else if (inv === 0 && d < 16 && !(boss.dance > 0)) {
     mental--; inv = 70; beep(70, .3, 'sawtooth');
     if (mental <= 0) msg = 'L\'Amnésie t\'a eu… CONTINUE ? (A / Espace)';
@@ -424,7 +458,8 @@ function fine(c, x, y, i, j) {
 }
 function tile(c, x, y, i, j) {
   const v = (i * 7 + j * 13) % 5;
-  const base = { '.': '#1f6b4a', f: '#1f6b4a', t: '#1f6b4a', p: '#b59a6a', s: '#6b4a7c', d: '#2b2f5e', h: '#7a5a3a', q: '#8d8f9c', w: '#14408f', S: '#3a1d2b', a: '#dcc489', r: '#4a4d5a' }[c];
+  let base = { '.': '#1f6b4a', f: '#1f6b4a', t: '#1f6b4a', p: '#b59a6a', s: '#6b4a7c', d: '#2b2f5e', h: '#7a5a3a', q: '#8d8f9c', w: '#14408f', S: '#3a1d2b', a: '#dcc489', r: '#4a4d5a' }[c];
+  if (c === 't' && lvl > 1) base = { '.': '#1f6b4a', p: '#b59a6a', h: '#7a5a3a', d: '#2b2f5e', q: '#8d8f9c' }[G0];
   R(x, y, T, T, base);
   if ('.ft'.includes(c)) { R(x + 3 + v, y + 4, 1, 2, '#2f8a5c'); R(x + 11 - v, y + 11, 1, 2, '#2f8a5c'); }
   if (c === 'f') { R(x + 6, y + 6, 3, 3, v > 2 ? '#e0353c' : '#f7d64a'); R(x + 7, y + 7, 1, 1, '#fff'); }
@@ -494,13 +529,12 @@ function draw() {
     for (let i = cx / T | 0; i <= (cx + VW) / T && i < W; i++) tile(map[j][i], i * T - cx, j * T - cy, i, j);
   g.font = FONT; g.textBaseline = 'top';
   const label = (t, x, y) => { g.fillStyle = '#000a'; g.fillRect(x - cx - 2, y - cy - 1, g.measureText(t).width + 4, 10); g.fillStyle = '#f7d64a'; g.fillText(t, x - cx, y - cy); };
-  label('LA COLOC', 40.5 * T, 13 * T); label('DIGNE', 6.5 * T, 3 * T); label('PARIS', 18 * T, 25 * T); label('PLATEAU CLIP', 39 * T, 16 * T); label('LE DÔME', 30.5 * T, 3 * T); label('LES MÉES', 8 * T, 23 * T); label('MARSEILLE', 30 * T, 22 * T); label('VIEUX-PORT', 22 * T, 4 * T);
+  if (lvl > 1) { label('SORTIE', (ex - .5) * T, (ey - 1) * T); if (keyTaken) { const q = frame / 8 | 0; R(ex * T - cx + 6, (ey - 3) * T - cy, 20, 3 * T + 8, (q % 2 ? '#f7d64a' : '#fff6c0') + '55'); } }
+  if (lvl === 1) { label('LA COLOC', 40.5 * T, 13 * T); label('DIGNE', 6.5 * T, 3 * T); label('PARIS', 18 * T, 25 * T); label('PLATEAU CLIP', 39 * T, 16 * T); label('LE DÔME', 30.5 * T, 3 * T); label('LES MÉES', 8 * T, 23 * T); label('MARSEILLE', 30 * T, 22 * T); label('VIEUX-PORT', 22 * T, 4 * T); }
   // micro sur scène + lumières
-  R(23.5 * T - cx + 7, 5 * T - cy + 2, 2, 12, '#aaa'); R(23.5 * T - cx + 5, 5 * T - cy - 1, 6, 5, '#ddd');
-  if (count() === 5) for (let k = 0; k < 8; k++) R(20 * T + k * T - cx + 6, 3 * T - cy + 4, 4, 4, (k + (frame / 12 | 0)) % 2 ? '#f7d64a' : '#5cc4ff');
-  D.draw(g, cx, cy, frame);
-  M.draw(g, cx, cy, frame);
-  for (const z of M.zones) label(z[0], (z[2] + z[4] / 2 - 2) * T, z[3] * T + 2);
+  if (lvl === 1) { R(23.5 * T - cx + 7, 5 * T - cy + 2, 2, 12, '#aaa'); R(23.5 * T - cx + 5, 5 * T - cy - 1, 6, 5, '#ddd'); }
+  if (lvl === 1 && count() === 5) for (let k = 0; k < 8; k++) R(20 * T + k * T - cx + 6, 3 * T - cy + 4, 4, 4, (k + (frame / 12 | 0)) % 2 ? '#f7d64a' : '#5cc4ff');
+  if (lvl === 1) { D.draw(g, cx, cy, frame); M.draw(g, cx, cy, frame); for (const z of M.zones) label(z[0], (z[2] + z[4] / 2 - 2) * T, z[3] * T + 2); }
   for (const s of signs) { const x = s.x * T - cx, y = s.y * T - cy; R(x + 7, y + 8, 2, 8, '#5a3a22'); R(x + 2, y + 2, 12, 8, '#c99a55'); R(x + 4, y + 4, 8, 1, '#5a3a22'); R(x + 4, y + 7, 6, 1, '#5a3a22'); }
   for (const c of chests) chest(c.x * T - cx, c.y * T - cy, c);
   for (const a of allies) {
@@ -518,7 +552,7 @@ function draw() {
     if (!a.name) continue;
     const w = g.measureText(a.name).width; g.fillStyle = '#000b'; g.fillRect(x + 8 - w / 2 - 2, y - 14, w + 4, 10); g.fillStyle = '#5cf08a'; g.fillText(a.name, x + 8 - w / 2, y - 13);
   }
-  { const x = 18 * T - cx, y = 26 * T - cy; g.strokeStyle = '#aab'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y + 32); g.lineTo(x + 8, y); g.lineTo(x + 16, y + 32); g.moveTo(x + 3, y + 20); g.lineTo(x + 13, y + 20); g.moveTo(x + 5, y + 11); g.lineTo(x + 11, y + 11); g.stroke(); }
+  if (lvl === 1) { const x = 18 * T - cx, y = 26 * T - cy; g.strokeStyle = '#aab'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y + 32); g.lineTo(x + 8, y); g.lineTo(x + 16, y + 32); g.moveTo(x + 3, y + 20); g.lineTo(x + 13, y + 20); g.moveTo(x + 5, y + 11); g.lineTo(x + 11, y + 11); g.stroke(); }
   for (const f of foes) if (f.hp > 0) {
     const dx = f.dance > 0 ? [-3, 0, 3, 0][(frame / 8 | 0) % 4] : 0;
     foe(f.x - cx + dx, f.y - cy, f);
@@ -565,14 +599,16 @@ function draw() {
   if (beat > 0) { g.fillStyle = '#ff5a62'; g.fillText('PROD LOKIDD ' + Math.ceil(beat / 60) + 's', 8, 68); }
   if (guitar || cali) { g.fillStyle = '#f7d64a'; g.fillText((guitar ? 'GUITARE  ' : '') + (cali ? 'G-FUNK ' + Math.ceil(vibe / 60) + 's' : ''), 8, VH - 76); }
   if (clips) { g.fillStyle = '#5cc4ff'; g.fillText('CLIPS ' + clips + '/7', VW - 132, 9); }
-  panel(VW - 84, 4, 80, 18); g.fillStyle = '#f7d64a'; g.fillText('TITRES ' + count() + '/5', VW - 77, 9);
-  if (started && !msg && !boss) { M.map(g, map, p, chests); D.banner(g, p); }
+  panel(VW - 84, 4, 80, 18); g.fillStyle = '#f7d64a'; g.fillText(lvl === 1 ? 'TITRES ' + count() + '/5' : 'NIVEAU ' + lvl + '/99', VW - 77, 9);
+  if (lvl > 1 && lvlBan > 0 && started && !msg) { lvlBan--; const y = boss ? VH - 52 : VH - 30; R(6, y, VW - 12, 24, '#000c'); R(6, y, VW - 12, 1, '#f7d64a'); g.fillStyle = '#f7d64a'; g.fillText('NIVEAU ' + lvl + ' · ' + THEMES[theme].toUpperCase(), 12, y + 4); g.fillStyle = '#fff'; g.fillText(boss ? "BOSS : bats l'Amnésie !" : 'Trouve la clé, puis file à la sortie.', 12, y + 14); }
+  if (started && !msg && !boss) { M.map(g, map, p, chests); if (lvl === 1) D.banner(g, p); }
   if (boss) { panel(VW / 2 - 70, VH - 20, 140, 16); g.fillStyle = '#fff'; g.fillText('AMNÉSIE', VW / 2 - 64, VH - 16); R(VW / 2 - 18, VH - 15, 80, 6, '#333'); R(VW / 2 - 18, VH - 15, 80 * boss.hp / boss.max, 6, '#c989ff'); }
   if (msg) { panel(8, VH - 62, VW - 16, 56); g.fillStyle = '#fff'; wrap(msg, 16, VH - 55, VW - 34, 10); }
   if (!started) {
     R(0, 0, VW, VH, '#07081cee'); g.textAlign = 'center';
     g.fillStyle = '#f7d64a'; g.font = '16px "Press Start 2P", monospace'; g.fillText('L\'AVENIR', VW / 2, 50); g.fillText('ENTRE LES MAINS', VW / 2, 74);
     g.font = FONT; g.fillStyle = '#fff'; if ((frame / 30 | 0) % 2) g.fillText('APPUIE SUR A / CLIQUE POUR JOUER', VW / 2, 120);
+    g.fillStyle = '#5cc4ff'; g.fillText('NIVEAU DE DÉPART : ' + sel + ' (MAX ' + best + ')', VW / 2, 142); if (best > 1) { g.fillStyle = '#aab'; g.fillText('▲ ▼ POUR CHANGER', VW / 2, 156); }
     g.textAlign = 'left';
   }
 }
@@ -583,7 +619,7 @@ let last = 0, acc = 0;
   draw();
   requestAnimationFrame(loop);
 })(0);
-window.__maze = { map, chests, solid: (x, y) => solidAt(x, y), items, allies, foes: () => foes, get state() { return { p, maxm, clips, beat, guitar, cali, boss, dose, won, mental, fragments: count(), msg, started, end, drunk, high }; } };
+window.__maze = { map, get chests() { return chests; }, solid: (x, y) => solidAt(x, y), get items() { return items; }, get allies() { return allies; }, foes: () => foes, startLevel, heal: () => { mental = maxm; }, get lvl() { return lvl; }, get exit() { return [ex, ey]; }, setBest: v => { best = v; }, get state() { return { p, maxm, clips, beat, guitar, cali, boss, dose, won, mental, fragments: count(), msg, started, end, drunk, high }; } };
 })();
 
 document.getElementById('game').focus()</script></body></html>
